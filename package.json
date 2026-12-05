@@ -1,0 +1,61 @@
+{
+  "name": "loxone-mcp",
+  "version": "0.0.0-development",
+  "description": "A Model Context Protocol server for Loxone Miniservers (Gen1 and Gen2): find, read and safely control a Loxone home from an AI assistant, with OAuth sign-in by Loxone user.",
+  "license": "Apache-2.0",
+  "author": "Rudy Berends",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rudyberends/loxone-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/rudyberends/loxone-mcp/issues"
+  },
+  "keywords": [
+    "Loxone",
+    "MCP",
+    "Model Context Protocol",
+    "Miniserver",
+    "AI",
+    "Claude"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "loxone-mcp": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "lint": "eslint \"src/**/*.ts\" --max-warnings=0",
+    "build": "rimraf ./dist && tsc",
+    "test": "npm run build && node --test test/*.test.js",
+    "prepublishOnly": "npm run lint && npm test",
+    "semantic-release": "semantic-release"
+  },
+  "release": {
+    "branches": [
+      "main"
+    ]
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "loxone-ts-client": "^0.5.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^22.20.7",
+    "eslint": "^9.39.5",
+    "rimraf": "^6.1.4",
+    "semantic-release": "^25.0.9",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0"
+  }
+}
