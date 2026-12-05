@@ -16,13 +16,7 @@
     "esModuleInterop": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
-    "removeComments": false,
-    "baseUrl": ".",
-    "paths": {
-      "loxone-ts-client": [
-        "./node_modules/loxone-ts-client/dist/index.d.cts"
-      ]
-    }
+    "removeComments": false
   },
   "include": [
     "src/**/*.ts",
