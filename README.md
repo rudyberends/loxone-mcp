@@ -76,8 +76,32 @@ claude mcp add --transport http loxone http://server:8765/mcp
 ```
 
 The client opens the sign-in page the first time. Behind a reverse proxy, pass `--public-url` and
-`--trust-proxy`. MCP clients only accept a plain-HTTP OAuth server on `localhost`. Anywhere else,
-serve over HTTPS.
+`--trust-proxy`.
+
+### Connecting to a server on your network (`connect`)
+
+Claude Code and Claude Desktop refuse to sign in to an OAuth server over plain HTTP, unless it is
+on `localhost`. A server elsewhere on your LAN (`http://mimic:8080`) therefore needs HTTPS, or the
+bridge: `loxone-mcp connect` runs locally over stdio, relays every message to the server, and does
+the OAuth sign-in itself.
+
+```sh
+claude mcp add mimic -- npx -y loxone-mcp connect http://192.168.1.152:8080
+```
+
+Claude Desktop (`claude_desktop_config.json`):
+
+```json
+{ "mcpServers": { "mimic": { "command": "npx", "args": ["-y", "loxone-mcp", "connect", "http://192.168.1.152:8080"] } } }
+```
+
+The first time, the bridge opens the server's sign-in page in your browser. It keeps the tokens
+(never the password) in `~/.config/loxone-mcp/connect/`, readable by you only, and refreshes them.
+Confirmations and password pages from the server pass through to your client unchanged. When the
+server restarts, the bridge opens a new session without the client noticing.
+
+- `npx loxone-mcp login <url>` signs in ahead of time, from a terminal.
+- `npx loxone-mcp logout <url>` revokes the access at the server and deletes the tokens.
 
 The policy is read from `<data>/policy.json` at every call, so a change takes effect at once:
 

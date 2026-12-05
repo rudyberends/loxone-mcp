@@ -3,6 +3,9 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { LoginFlow, mcpUrl, tokenFileFor } from './connect/LoginFlow';
+import { RemoteBridge, signInOnce, signOut } from './connect/RemoteBridge';
 import type { AuditEntry, McpLog } from './McpHost';
 import { LoxoneMcp } from './LoxoneMcp';
 import type { McpPolicy } from './safety/policy';
@@ -15,6 +18,12 @@ const USAGE = `loxone-mcp ${VERSION}: an MCP server for a Loxone Miniserver (Gen
                        env LOXONE_HOST, LOXONE_USER, LOXONE_PASSWORD
   loxone-mcp serve     an HTTP server with OAuth: each person signs in with their Loxone user
                        env LOXONE_HOST
+  loxone-mcp connect <url>
+                       a local stdio server that relays to a loxone-mcp server on your network
+                       (such as Mimic: http://mimic:8080), signing in with OAuth itself; for
+                       clients that refuse OAuth over plain HTTP (Claude Code, Claude Desktop)
+  loxone-mcp login <url>   sign in to that server once (opens the browser)
+  loxone-mcp logout <url>  sign out: revoke the access and forget the tokens
 
 Options:
   --control            allow operating devices (default: read only)
@@ -53,6 +62,19 @@ async function main(): Promise<void> {
   });
   if (values.version) return void console.log(VERSION);
   const mode = positionals[0];
+  if (mode === 'connect' || mode === 'login' || mode === 'logout') {
+    if (!positionals[1]) return void console.error(USAGE);
+    const url = mcpUrl(positionals[1]);
+    const login = new LoginFlow(url, tokenFileFor(url.href), { log });
+    if (mode === 'login') return signInOnce(login, log);
+    if (mode === 'logout') return signOut(login, log);
+    const bridge = new RemoteBridge(new StdioServerTransport(), login, log);
+    await bridge.start();
+    const stop = () => void bridge.close().finally(() => process.exit(0));
+    process.on('SIGINT', stop);
+    process.on('SIGTERM', stop);
+    return;
+  }
   if (values.help || (mode !== 'stdio' && mode !== 'serve')) return void console.error(USAGE);
 
   const address = miniserver(process.env['LOXONE_HOST'], values.tls ?? process.env['LOXONE_TLS'] === '1');
