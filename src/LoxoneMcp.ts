@@ -45,6 +45,7 @@ export class LoxoneMcp {
     this.log = host.log;
     this.state = new StateKeeper(host.store);
     this.oauth = new OAuthServer(this.state, this.log);
+    this.oauth.onRevoked = (id, user) => void this.afterRevoke(id, user);
     this.http = new McpHttpHandler(
       this.oauth,
       {
@@ -100,8 +101,16 @@ export class LoxoneMcp {
   public async revokeGrant(id: string): Promise<void> {
     const grant = this.oauth.grants().find((g) => g.id === id);
     this.oauth.revokeGrant(id);
+    if (grant) await this.afterRevoke(id, grant.user);
+  }
+
+  /**
+   * After a grant ended: its sessions close, and a Loxone user left without any grant is forgotten
+   * (their Loxone token killed, the connection closed).
+   */
+  private async afterRevoke(id: string, user: string): Promise<void> {
     await this.http.dropGrant(id);
-    if (grant && !this.oauth.users().includes(grant.user)) await this.forgetUser(grant.user);
+    if (!this.oauth.users().includes(user)) await this.forgetUser(user);
   }
 
   /**

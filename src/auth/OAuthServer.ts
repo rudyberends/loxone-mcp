@@ -69,6 +69,8 @@ export class OAuthServer {
   private readonly codes = new Map<string, IssuedCode>();
   private readonly access = new Map<string, AccessToken>();
   private readonly failures = new Map<string, { count: number; until: number }>();
+  /** Told about every grant that ends, however it ended (the client's revoke, the owner, a refused token). */
+  public onRevoked: ((grantId: string, user: string) => void) | undefined;
 
   constructor(
     private readonly state: StateKeeper,
@@ -306,9 +308,11 @@ export class OAuthServer {
   }
 
   public revokeGrant(id: string): void {
-    if (!this.state.current.grants[id]) return;
+    const grant = this.state.current.grants[id];
+    if (!grant) return;
     this.state.change((s) => delete s.grants[id]);
     this.dropAccess((g) => g === id);
+    this.onRevoked?.(id, grant.user);
   }
 
   /** Revokes every grant of a Loxone user (their token stopped working, or they were removed). */
