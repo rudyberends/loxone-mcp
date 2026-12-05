@@ -2,6 +2,9 @@ import { ClientState, LoxoneClient, TokenPermission, type Control, type Logger, 
 import { Resolver } from '../model/resolve';
 
 /** Where the Miniserver is. */
+/** After a change, how long a control's states must stay quiet before its new state counts as reached. */
+const QUIET_MS = 800;
+
 export interface MiniserverAddress {
   host: string;
   port: number;
@@ -110,21 +113,38 @@ export class LoxoneHome {
     return this.requireClient().checkVisuPassword(password);
   }
 
-  /** Waits until any state of the control changes (true), or the time is up (false). */
-  public waitForChange(control: Control, timeoutMs: number): Promise<boolean> {
+  /**
+   * Waits for the control to change after a command: until `settled` says the change is there, or,
+   * once a state changed, until its states have been quiet for a moment (a control sends several
+   * states one after the other, the one that matters not always first). True when anything changed
+   * within `timeoutMs`.
+   */
+  public waitForChange(control: Control, timeoutMs: number, settled?: () => boolean): Promise<boolean> {
     const client = this.requireClient();
     return new Promise((resolve) => {
       let done = false;
+      let changed = false;
+      let quiet: NodeJS.Timeout | undefined;
       const subscription: { off?: () => void } = {};
-      const finish = (changed: boolean) => {
+      const finish = () => {
         if (done) return;
         done = true;
         clearTimeout(timer);
+        clearTimeout(quiet);
         subscription.off?.();
         resolve(changed);
       };
-      const timer = setTimeout(() => finish(false), timeoutMs);
-      subscription.off = client.subscribe(control, () => finish(true), { emitCurrent: false });
+      const timer = setTimeout(finish, timeoutMs);
+      subscription.off = client.subscribe(
+        control,
+        () => {
+          changed = true;
+          if (settled?.()) return finish();
+          clearTimeout(quiet);
+          quiet = setTimeout(finish, QUIET_MS);
+        },
+        { emitCurrent: false },
+      );
       if (done) subscription.off();
     });
   }

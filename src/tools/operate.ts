@@ -103,7 +103,7 @@ export async function operate(
   let failed = false;
   for (const step of steps) {
     const before = summary(step.control);
-    const change = home.waitForChange(step.control, CHANGE_WAIT_MS);
+    const change = home.waitForChange(step.control, CHANGE_WAIT_MS, () => summary(step.control) !== before);
     try {
       await home.send(step.control, step.command, step.control.isSecured ? visuPassword : undefined);
     } catch (error) {
