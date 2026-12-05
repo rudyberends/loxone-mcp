@@ -6,6 +6,7 @@ const { Resolver } = require('../dist/model/resolve');
 const { summary, reference, freshness } = require('../dist/model/present');
 const { riskOf, judge, completePolicy } = require('../dist/safety/policy');
 const { liveHome, setState } = require('./support');
+const { LoxoneHome } = require('../dist/home/LoxoneHome');
 
 const byName = (s, name) => [...s.controls.values()].find((c) => c.name === name);
 
@@ -116,4 +117,47 @@ test('policy: risk by type, name and icon; nothing allowed by default', () => {
   assert.equal(judge({ ...open, blocked: ['Spots [Keuken]'] }, spots, 'on', true).allowed, false);
   assert.equal(judge({ ...open, risky: true, confirm: ['Koffiezetapparaat'] }, byName(s, 'Koffiezetapparaat'), 'on', true).confirm, true);
   assert.equal(judge({ ...open, risky: true }, spots, 'selectedcontrols/a,b/on', true).confirm, true, 'bulk commands need confirmation');
+});
+
+test('references: two controls with one name in one room are told apart, and named back exactly', () => {
+  const s = liveHome();
+  const resolver = new Resolver(s);
+  const light = [...s.controls.values()].find((c) => c.type === 'LightControllerV2');
+  const presence = [...s.controls.values()].find((c) => c.type === 'PresenceDetector');
+  assert.equal(reference(light), 'Lichtsturing [Woonkamer] (light)');
+  assert.equal(reference(presence), 'Lichtsturing [Woonkamer] (presence)');
+  assert.equal(reference(byName(s, 'Spots')), 'Spots [Keuken]', 'a unique name stays plain');
+  assert.equal(resolver.resolve('Lichtsturing [Woonkamer] (presence)').found, presence);
+  assert.equal(resolver.resolve('lichtsturing [woonkamer] (light)').found, light);
+  const both = resolver.resolve('Lichtsturing [Woonkamer]');
+  assert.ok('ambiguous' in both, 'not just the first one');
+  assert.deepEqual(both.ambiguous.map((m) => m.control.type).sort(), ['LightControllerV2', 'PresenceDetector']);
+});
+
+test('after a command: wait for the state that matters, or for the states to go quiet', async () => {
+  const listeners = [];
+  const home = new LoxoneHome({ host: 'x', port: 80 }, { user: 'u', password: 'p' }, {});
+  home.client = { state: require('loxone-ts-client').ClientState.Ready, subscribe: (_c, cb) => (listeners.push(cb), () => listeners.splice(listeners.indexOf(cb), 1)) };
+  const fire = () => [...listeners].forEach((cb) => cb());
+
+  // A first state comes, the one that matters later: wait for it.
+  let mood = 'Schemer';
+  let t0 = Date.now();
+  let waiting = home.waitForChange({}, 3000, () => mood !== 'Schemer');
+  fire();
+  setTimeout(() => ((mood = 'Uit'), fire()), 300);
+  assert.equal(await waiting, true);
+  assert.equal(mood, 'Uit');
+  assert.ok(Date.now() - t0 < 1000, 'done when it arrived');
+
+  // Something changed but not what we look for (it already was so): done once quiet, not at 3 s.
+  t0 = Date.now();
+  waiting = home.waitForChange({}, 3000, () => false);
+  fire();
+  assert.equal(await waiting, true);
+  assert.ok(Date.now() - t0 < 1500);
+
+  // Nothing at all: false at the time limit.
+  assert.equal(await home.waitForChange({}, 50, () => false), false);
+  assert.equal(listeners.length, 0, 'every subscription ended');
 });

@@ -1,12 +1,30 @@
 import type { Control, State } from 'loxone-ts-client';
 import { actionsOf, describeAction, specOf } from '../catalog/actions';
 import { categoryName, roomName } from './place';
+import { kindsOfType } from './vocabulary';
 
 /** `Plafondlamp [Woonkamer]`: how a control is named to the model (and how it may name it back). */
 export function reference(control: Control): string {
   const name = control.parent ? `${control.parent.name} / ${control.name}` : control.name;
   const room = roomName(control);
-  return room ? `${name} [${room}]` : name;
+  const base = room ? `${name} [${room}]` : name;
+  const qualifier = sameNamed(control);
+  return qualifier ? `${base} (${qualifier})` : base;
+}
+
+/**
+ * What tells a control apart from others with its name in its room (a lighting controller and a
+ * presence detector both called "Woonkamer"): its kind, else its type, else its id. Undefined when
+ * the name is unique there.
+ */
+function sameNamed(control: Control): string | undefined {
+  const pool = control.parent ? [...control.parent.subControls.values()] : (control.room?.controls ?? []);
+  const others = pool.filter((c) => c !== control && c.name === control.name);
+  if (!others.length) return undefined;
+  const kind = (c: Control) => kindsOfType(c.type)[0]?.id ?? c.type;
+  if (!others.some((c) => kind(c) === kind(control))) return kind(control);
+  if (!others.some((c) => c.type === control.type)) return control.type;
+  return control.uuid.slice(0, 8);
 }
 
 const pct = (v: number | undefined) => (v === undefined ? undefined : `${Math.round(v * 100)}%`);

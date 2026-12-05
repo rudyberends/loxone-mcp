@@ -62,6 +62,10 @@ export class Resolver {
       return c ? [{ control: c, score: 1 }] : [];
     }
 
+    // A reference exactly as the tools write it ("Woonkamer [Woonkamer] (light)").
+    const exact = pool.filter((c) => normalize(reference(c)) === normalize(q));
+    if (exact.length === 1) return [{ control: exact[0]!, score: 1.02 }];
+
     const bracket = /^(.*?)\s*\[(.+)\]\s*$/.exec(q);
     if (bracket) {
       const r = this.room(bracket[2]!);
@@ -112,7 +116,9 @@ export class Resolver {
       return { missing: query, suggestions: loose };
     }
     const [best, second] = matches;
-    if (!second || best!.score >= 1.01 || best!.score - second.score >= 0.15) return { found: best!.control };
+    // Two exact names (no room or kind to tell them apart) are ambiguous, not "the first one".
+    const exactTie = second && best!.score >= 1.01 && second.score >= best!.score;
+    if (!exactTie && (!second || best!.score >= 1.01 || best!.score - second.score >= 0.15)) return { found: best!.control };
     const top = matches.filter((m) => best!.score - m.score < 0.15);
     return { ambiguous: top };
   }

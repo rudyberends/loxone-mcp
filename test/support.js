@@ -55,6 +55,8 @@ function buildHome() {
     control('SmokeAlarm', 'Rookmelder', roomIds.keuken, catIds.veilig, ['level']),
     control('InfoOnlyAnalog', 'Buitentemperatuur', undefined, catIds.klimaat, ['value'], { details: { format: '%.1f°C' } }),
     control('Jalousie', 'Rolluik slaapkamer', roomIds.slaapkamer, catIds.zon, ['position', 'shadePosition', 'up', 'down', 'autoActive']),
+    // Named like the room's lighting controller, as Loxone Config often does.
+    control('PresenceDetector', 'Lichtsturing', roomIds.woonkamer, undefined, ['active']),
   ]);
   const raw = { lastModified: '2026-12-05 10:00:00', msInfo: { msName: 'Test Miniserver', swVersion: '13.0.0.0' }, rooms, cats, controls };
   return StructureModel.parse(raw);
